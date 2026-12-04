@@ -29,3 +29,7 @@ max_duration_minutes = 30 # Refuse videos longer than this (0 disables the check
 # ytdlp_path = "/path/to/yt-dlp" # Empty resolves yt-dlp from PATH
 # ffmpeg_path = "/path/to/ffmpeg" # Empty resolves ffmpeg from PATH
 # ytdlp_args = [] # Extra arguments passed through to yt-dlp
+
+[transcription]
+default_language = "en" # Default language code for the import language prompt
+default_translate = false # Default answer for the import translate prompt
