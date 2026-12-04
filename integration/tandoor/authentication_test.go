@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
+	"strings"
 
 	"github.com/derethil/mise/internal/tandoor"
 	tcexec "github.com/testcontainers/testcontainers-go/exec"
@@ -26,6 +26,24 @@ from django.contrib.auth.models import User
 from cookbook.helper.permission_helper import create_space_for_user
 
 create_space_for_user(User.objects.get(username=%q), %q)
+`
+
+const tokenMarker = "MISE_TOKEN:"
+
+const issueTokenScript = `
+import uuid
+from datetime import timedelta
+from django.contrib.auth.models import User
+from django.utils import timezone
+from oauth2_provider.models import AccessToken
+
+token = AccessToken.objects.create(
+    user=User.objects.get(username=%q),
+    token="tda_" + str(uuid.uuid4()).replace("-", "_"),
+    expires=timezone.now() + timedelta(days=1),
+    scope="read write app",
+)
+print("MISE_TOKEN:" + token.token)
 `
 
 func (s *TandoorSuite) bootstrapAuth(ctx context.Context) {
@@ -68,17 +86,16 @@ func (s *TandoorSuite) exec(ctx context.Context, command []string, options ...tc
 }
 
 func (s *TandoorSuite) requestToken(ctx context.Context) string {
-	credentials := map[string]string{
-		"username": tandoorUser,
-		"password": tandoorPassword,
-	}
+	script := fmt.Sprintf(issueTokenScript, tandoorUser)
 
-	var response struct {
-		Token string `json:"token"`
-	}
+	code, output := s.exec(ctx, []string{venvPython, "manage.py", "shell", "-c", script})
+	s.Require().Zero(code, "token issuing exited %d: %s", code, output)
 
-	s.request(ctx, http.MethodPost, "/api-token-auth/", credentials, &response)
-	s.Require().NotEmpty(response.Token, "the token response contained no token")
+	_, token, found := strings.Cut(output, tokenMarker)
+	s.Require().True(found, "the token script printed no token: %s", output)
 
-	return response.Token
+	token = strings.TrimSpace(token)
+	s.Require().NotEmpty(token, "the token script printed an empty token")
+
+	return token
 }
