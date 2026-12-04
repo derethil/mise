@@ -17,11 +17,14 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Build
-        run: go build -v ./...
-
       - name: Vet
         run: go vet ./...
 
       - name: Test
         run: go test -v ./...
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Build with whisper
+        run: nix build .#mise --print-build-logs

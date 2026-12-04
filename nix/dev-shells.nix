@@ -19,6 +19,7 @@
             env = {
               CGO_CFLAGS = "-I${whisperCpp}/include";
               CGO_LDFLAGS = "-L${whisperCpp}/lib";
+              GOFLAGS = "-tags=whisper";
             };
 
             git-hooks.hooks = {

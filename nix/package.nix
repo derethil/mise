@@ -24,7 +24,8 @@
         wrapProgram $out/bin/mise --prefix PATH : ${pkgs.lib.makeBinPath mise.runtimeDependencies}
       '';
       src = ../.;
-      vendorHash = "sha256-DaI6pYjlKPWGJrNa4swqBGz080MHryXPWzSQds3USvk=";
+      tags = ["whisper"];
+      vendorHash = "sha256-bYUfhFaoDMfNp1vOwwuyFQC6+fIkDd7rSGb81ruOhGI=";
       version = "0.3.1";
     };
   in {
