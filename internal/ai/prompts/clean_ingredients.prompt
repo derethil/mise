@@ -43,7 +43,7 @@ The search ranks by similarity rather than filtering to real matches, so it alwa
 - A genuinely different product - something a shopper would pick up separately (e.g. "rice vinegar" is not "black vinegar"): ignore the result and use your own full parsed name instead.
 
 {{role "user"}}
-Return exactly one output row per input row below, in the same order, matching this row count exactly.
+Respond with a JSON object whose "rows" key holds the output rows - never a bare array. Return exactly one output row per input row below, in the same order, matching this row count exactly.
 
 {{#each rows}}
 Row {{@index}}: {{this}}

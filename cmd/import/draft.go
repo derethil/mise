@@ -2,9 +2,7 @@ package importcmd
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
@@ -33,15 +31,4 @@ func draftRecipe(ctx context.Context, feature *draftrecipe.Feature, model string
 	}
 
 	return recipe, nil
-}
-
-func printRecipe(recipe draftrecipe.DraftedRecipe) error {
-	out, err := json.MarshalIndent(recipe, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	fmt.Println(string(out))
-
-	return nil
 }

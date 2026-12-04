@@ -14,30 +14,8 @@ import (
 func LoadFeature[T ai.Feature](ctx context.Context, cmd *cli.Command, size section.ModelSize, deps ai.Deps) (T, providers.ModelRef, func(), error) {
 	var zero T
 
-	cfg := config.FromContext(ctx)
-
-	model, err := providers.ParseModel(ResolveFlag(cmd, GlobalFlagModel, cfg.Models.Get(size)))
+	client, model, cleanup, err := LoadClient(ctx, cmd, size, deps)
 	if err != nil {
-		return zero, model, nil, err
-	}
-
-	cleanup := func() {}
-
-	if model.Provider == providers.ProviderOllama {
-		ensureCtx, cancelEnsureCtx := context.WithCancel(ctx)
-
-		if err := providers.EnsureProvider(ensureCtx, model.Provider, cfg.Providers, cmd.Bool("start-ollama")); err != nil {
-			cancelEnsureCtx()
-			return zero, model, nil, err
-		}
-
-		cleanup = cancelEnsureCtx
-		ctx = ensureCtx
-	}
-
-	client, err := ai.NewGenkitClient(ctx, cfg.Providers, deps, model)
-	if err != nil {
-		cleanup()
 		return zero, model, nil, err
 	}
 
@@ -48,4 +26,35 @@ func LoadFeature[T ai.Feature](ctx context.Context, cmd *cli.Command, size secti
 	}
 
 	return feature, model, cleanup, nil
+}
+
+func LoadClient(ctx context.Context, cmd *cli.Command, size section.ModelSize, deps ai.Deps) (*ai.Client, providers.ModelRef, func(), error) {
+	cfg := config.FromContext(ctx)
+
+	model, err := providers.ParseModel(ResolveFlag(cmd, GlobalFlagModel, cfg.Models.Get(size)))
+	if err != nil {
+		return nil, model, nil, err
+	}
+
+	cleanup := func() {}
+
+	if model.Provider == providers.ProviderOllama {
+		ensureCtx, cancelEnsureCtx := context.WithCancel(ctx)
+
+		if err := providers.EnsureProvider(ensureCtx, model.Provider, cfg.Providers, cmd.Bool("start-ollama")); err != nil {
+			cancelEnsureCtx()
+			return nil, model, nil, err
+		}
+
+		cleanup = cancelEnsureCtx
+		ctx = ensureCtx
+	}
+
+	client, err := ai.NewGenkitClient(ctx, cfg.Providers, deps, model)
+	if err != nil {
+		cleanup()
+		return nil, model, nil, err
+	}
+
+	return client, model, cleanup, nil
 }

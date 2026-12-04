@@ -123,6 +123,10 @@ func (c *Feature) CleanRecipe(ctx context.Context, recipe *tandoor.Recipe, onPro
 	return c.flow.Run(withProgress(ctx, onProgress), projected)
 }
 
+func (c *Feature) CleanRows(ctx context.Context, rows []string, onProgress ProgressFunc) (*CleanedRecipe, error) {
+	return c.flow.Run(withProgress(ctx, onProgress), projectedRecipe{Ingredients: rows})
+}
+
 func (c *Feature) cleanRecipe(ctx context.Context, projected projectedRecipe) (*CleanedRecipe, error) {
 	if len(projected.Ingredients) == 0 {
 		return &CleanedRecipe{Ingredients: []CleanedRow{}}, nil

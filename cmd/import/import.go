@@ -8,6 +8,8 @@ import (
 	"log/slog"
 
 	"github.com/derethil/mise/internal/ai"
+	"github.com/derethil/mise/internal/ai/features/assign-keywords"
+	"github.com/derethil/mise/internal/ai/features/clean-ingredients"
 	"github.com/derethil/mise/internal/ai/features/draft-recipe"
 	"github.com/derethil/mise/internal/cliutil"
 	"github.com/derethil/mise/internal/config"
@@ -22,6 +24,7 @@ const (
 	flagCookiesFile        = "cookies-file"
 	flagCookiesFromBrowser = "cookies-from-browser"
 	flagDryRun             = "dry-run"
+	flagKeyword            = "keyword"
 )
 
 var Command = &cli.Command{
@@ -38,7 +41,13 @@ var Command = &cli.Command{
 	Flags: append([]cli.Flag{
 		&cli.BoolFlag{
 			Name:     flagDryRun,
-			Usage:    "Fetch and print video metadata without downloading",
+			Usage:    "Run the whole import and print the recipe it would create, without creating it",
+			Category: "ACTION OPTIONS",
+		},
+		&cli.BoolFlag{
+			Name:     flagKeyword,
+			Aliases:  []string{"k"},
+			Usage:    "Assign keywords to the imported recipe using your keyword schema",
 			Category: "ACTION OPTIONS",
 		},
 	}, config.FlagsForCommand("import")...),
@@ -81,16 +90,34 @@ var Command = &cli.Command{
 
 		slog.InfoContext(ctx, fmt.Sprintf("Running import for video: %s", extraction.Source.Title))
 
-		if cmd.Bool(flagDryRun) {
-			slog.InfoContext(ctx, "Dry run complete, no import performed.")
-			return nil
-		}
+		tclient := tandoor.FromConfig(cfg)
 
-		feature, model, cancelOllama, err := cliutil.LoadFeature[*draftrecipe.Feature](ctx, cmd, section.ModelLarge, ai.Deps{Tandoor: tandoor.FromConfig(cfg)})
+		client, model, cancelOllama, err := cliutil.LoadClient(ctx, cmd, section.ModelLarge, ai.Deps{Tandoor: tclient})
 		if err != nil {
 			return cliutil.AIUserError(err, model.String())
 		}
 		defer cancelOllama()
+
+		drafter, err := ai.FeatureOf[*draftrecipe.Feature](client)
+		if err != nil {
+			return cliutil.AIUserError(err, model.String())
+		}
+
+		cleaner, err := ai.FeatureOf[*cleaningredients.Feature](client)
+		if err != nil {
+			return cliutil.AIUserError(err, model.String())
+		}
+
+		tagger, err := ai.FeatureOf[*assignkeywords.Feature](client)
+		if err != nil {
+			return cliutil.AIUserError(err, model.String())
+		}
+
+		if cmd.Bool(flagKeyword) {
+			if tagger.Schema, err = ensureKeywordSchema(cfg.Keywords.SchemaFile); err != nil {
+				return err
+			}
+		}
 
 		media, err := extraction.Extract(ctx)
 		if err != nil {
@@ -107,12 +134,43 @@ var Command = &cli.Command{
 
 		fmt.Printf("\n")
 
-		recipe, err := draftRecipe(ctx, feature, model.String(), *media, transcript)
+		recipe, err := draftRecipe(ctx, drafter, model.String(), *media, transcript)
 		if err != nil {
 			return err
 		}
 
-		return printRecipe(recipe)
+		ingredients, err := cleanIngredients(ctx, cleaner, model.String(), recipe)
+		if err != nil {
+			return err
+		}
+
+		payload, err := buildPayload(recipe, ingredients, media.Source.URL)
+		if err != nil {
+			return err
+		}
+
+		if cmd.Bool(flagDryRun) {
+			fmt.Println(string(payload))
+			slog.InfoContext(ctx, "Dry run complete. No recipe was created.")
+			return nil
+		}
+
+		slog.DebugContext(ctx, "recipe create payload", slog.String("payload", string(payload)))
+
+		created, err := createRecipe(ctx, tclient, payload, *media)
+		if err != nil {
+			return err
+		}
+
+		if cmd.Bool(flagKeyword) {
+			if err := assignKeywords(ctx, tclient, tagger, model.String(), cfg, created.ID); err != nil {
+				slog.WarnContext(ctx, fmt.Sprintf("Could not assign keywords to recipe %d: %s", created.ID, cliutil.UserMessage(err)))
+			}
+		}
+
+		warnUnclearWords(ctx, recipe, created.ID)
+
+		return nil
 	},
 }
 
