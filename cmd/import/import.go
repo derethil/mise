@@ -63,6 +63,11 @@ var Command = &cli.Command{
 		return config.NewContext(ctx, cfg), nil
 	},
 	Action: func(ctx context.Context, cmd *cli.Command) error {
+		if !whisper.Available {
+			return cliutil.ErrWithUserMessage(whisper.ErrUnavailable,
+				"This build of mise does not include transcription support. Build with -tags=whisper to enable it.")
+		}
+
 		cfg := config.FromContext(ctx)
 
 		extraction, err := video.Probe(ctx, cmd.StringArg("url"), cfg.Extract, progressPrinter())

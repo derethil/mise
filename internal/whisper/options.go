@@ -1,3 +1,5 @@
+//go:build whisper
+
 package whisper
 
 import (
@@ -5,6 +7,8 @@ import (
 
 	cwhisper "github.com/ggerganov/whisper.cpp/bindings/go"
 )
+
+const Available = true
 
 type Option func(ctx *cwhisper.Context, params *cwhisper.Params) error
 

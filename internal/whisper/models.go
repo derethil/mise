@@ -23,6 +23,9 @@ const ext = ".bin"
 
 var ErrInvalidModel = errors.New("invalid whisper model")
 var ErrPullDeclined = errors.New("model download declined")
+var ErrUnavailable = errors.New("mise was built without whisper support")
+
+const SampleRate = 16000
 
 type ConfirmFunc func(question string) (bool, error)
 

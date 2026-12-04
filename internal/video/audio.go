@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	cwhisper "github.com/ggerganov/whisper.cpp/bindings/go"
+	"github.com/derethil/mise/internal/whisper"
 	"github.com/lrstanley/go-ytdlp"
 )
 
@@ -30,6 +30,6 @@ func audioCommand(cmd *ytdlp.Command, format string) *ytdlp.Command {
 		Format(audioSourceFormat).
 		ExtractAudio().
 		AudioFormat(format).
-		PostProcessorArgs(fmt.Sprintf("ExtractAudio+ffmpeg:-ar %d -ac %d", cwhisper.SampleRate, audioChannels)).
+		PostProcessorArgs(fmt.Sprintf("ExtractAudio+ffmpeg:-ar %d -ac %d", whisper.SampleRate, audioChannels)).
 		Output(audioOutputTemplate)
 }
