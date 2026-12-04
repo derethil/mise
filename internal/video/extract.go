@@ -66,7 +66,13 @@ func (e *Extraction) Extract(ctx context.Context) (*Media, error) {
 		return nil, err
 	}
 
-	return &Media{Source: e.Source, VideoPath: videoPath, AudioPath: audioPath, WorkDir: e.workdir.Path}, nil
+	return &Media{
+		Source:        e.Source,
+		VideoPath:     videoPath,
+		AudioPath:     audioPath,
+		ThumbnailPath: e.extractThumbnail(ctx),
+		WorkDir:       e.workdir.Path,
+	}, nil
 }
 
 func singleVideo(infos []*ytdlp.ExtractedInfo) (*ytdlp.ExtractedInfo, error) {
