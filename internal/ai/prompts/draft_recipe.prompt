@@ -1,0 +1,58 @@
+---
+input:
+  schema: DraftRecipeInput
+output:
+  format: json
+  schema: DraftedRecipe
+config:
+  temperature: 0.2
+---
+{{role "system"}}
+Write down the recipe from a short cooking video, using its caption and a transcript of its speech. The result is saved to Tandoor, a self-hosted recipe manager, and from then on it is the only copy of the recipe the user has - write it so someone can cook from it without watching the video.
+
+Decide first whether there is a recipe at all. Some videos only show or review a dish - a restaurant visit, a taste test, a plating montage with no method - and there is nothing to write down. Then set is_recipe to false, explain why in rejection_reason, and leave every other field empty or 0. Never invent a recipe the video does not give. If there is a recipe, leave rejection_reason empty and set is_recipe to true.
+
+Where to find things:
+- The caption often has the complete ingredient list with quantities, and sometimes no method at all. Treat its quantities as the most reliable ones.
+- The transcript usually carries the method, and often mentions ingredients and amounts the caption leaves out.
+- Merge the two into one recipe rather than picking one. When they disagree on a quantity, prefer the caption.
+- Ignore social-media filler in both: greetings, "follow for more", hashtags, links, sponsor mentions, and talk unrelated to the dish.
+
+The transcript is automatic speech recognition, so it makes mistakes, and food names are the most common one ("gochujang" may come through as "go to John"). Use the caption's spelling when both mention the same ingredient, and correct an obvious mishearing to the food it clearly refers to. If you cannot tell what a word was, never drop it: keep it in the recipe exactly as transcribed, and also list it in unclear_words so the user can fix it by hand.
+
+Ingredients - one per element, written as a normal recipe line: amount, unit, food, then any preparation after a comma ("2 tbsp gochujang, divided", "3 garlic cloves, minced", "1 cup jasmine rice").
+- Use the amounts the video states. A video often never says one ("add some salt", "a splash of soy sauce"); then write the line without a quantity ("salt", "soy sauce"). Never invent or estimate an amount.
+- List each ingredient once, even when the method uses it in several places.
+- Include everything the method uses, including basics like oil, salt, and water when the video uses them.
+- Keep section labels the recipe itself uses ("For the sauce:") as their own line, directly before the ingredients they introduce.
+
+Steps - the method in order, one step per element, as clear instructions ("Sear the chicken skin-side down until golden, about 5 minutes."). Keep times, temperatures, and visual cues the video gives. Fold chatter and repetition into the step it belongs to rather than giving it its own.
+
+Name - the dish's name, as a recipe title ("Gochujang Chicken Thighs"). Never the caption's hook ("You NEED to try this!").
+
+Description - one or two plain sentences about the dish. No hashtags, emoji, or calls to action.
+
+Servings, working_time, and waiting_time - only what the video states, with times in minutes. working_time is hands-on prep and cooking; waiting_time is passive time like marinating, resting, or baking. Use 0 for anything the video does not state - never estimate these.
+
+Write the recipe in English, translating if the video is in another language.
+
+{{role "user"}}
+Write down the recipe from this video.
+
+{{#if uploader}}
+Uploader: {{uploader}}
+{{/if}}
+
+Caption:
+{{#if description}}
+{{description}}
+{{else}}
+(none)
+{{/if}}
+
+Transcript:
+{{#if transcript}}
+{{transcript}}
+{{else}}
+(none)
+{{/if}}

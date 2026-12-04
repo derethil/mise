@@ -7,8 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/derethil/mise/internal/ai"
+	"github.com/derethil/mise/internal/ai/features/draft-recipe"
 	"github.com/derethil/mise/internal/cliutil"
 	"github.com/derethil/mise/internal/config"
+	"github.com/derethil/mise/internal/config/section"
+	"github.com/derethil/mise/internal/tandoor"
 	"github.com/derethil/mise/internal/video"
 	"github.com/derethil/mise/internal/whisper"
 	"github.com/urfave/cli/v3"
@@ -82,12 +86,18 @@ var Command = &cli.Command{
 			return nil
 		}
 
+		feature, model, cancelOllama, err := cliutil.LoadFeature[*draftrecipe.Feature](ctx, cmd, section.ModelLarge, ai.Deps{Tandoor: tandoor.FromConfig(cfg)})
+		if err != nil {
+			return cliutil.AIUserError(err, model.String())
+		}
+		defer cancelOllama()
+
 		media, err := extraction.Extract(ctx)
 		if err != nil {
 			return cliutil.VideoUserError(err)
 		}
 
-		transript, err := transcribe(ctx, cfg, *media)
+		transcript, err := transcribe(ctx, cfg, *media)
 		if errors.Is(err, whisper.ErrPullDeclined) {
 			return nil
 		}
@@ -95,9 +105,14 @@ var Command = &cli.Command{
 			return err
 		}
 
-		fmt.Println(transript)
+		fmt.Printf("\n")
 
-		return nil
+		recipe, err := draftRecipe(ctx, feature, model.String(), *media, transcript)
+		if err != nil {
+			return err
+		}
+
+		return printRecipe(recipe)
 	},
 }
 
