@@ -16,7 +16,10 @@ import (
 	"github.com/derethil/mise/internal/config"
 )
 
-const defaultTimeout = 30 * time.Second
+const (
+	defaultTimeout = 30 * time.Second
+	maxErrorDetail = 500
+)
 
 var skipResponseLogEndpoints = []string{"/openapi/"}
 
@@ -121,7 +124,7 @@ func (c *Client) send(ctx context.Context, method, url string, payload []byte, c
 	}
 
 	if resp.StatusCode >= 400 {
-		err := fmt.Errorf("request to %s failed: %s", url, resp.Status)
+		err := fmt.Errorf("request to %s failed: %s%s", url, resp.Status, errorDetail(resp, respBody))
 
 		switch resp.StatusCode {
 		case http.StatusUnauthorized, http.StatusForbidden:
@@ -139,6 +142,24 @@ func (c *Client) send(ctx context.Context, method, url string, payload []byte, c
 	}
 
 	return respBody, nil
+}
+
+func errorDetail(resp *http.Response, body []byte) string {
+	if !strings.Contains(resp.Header.Get("Content-Type"), "json") {
+		return ""
+	}
+
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, body); err != nil || compact.Len() == 0 {
+		return ""
+	}
+
+	detail := compact.String()
+	if len(detail) > maxErrorDetail {
+		detail = detail[:maxErrorDetail] + "…"
+	}
+
+	return ": " + detail
 }
 
 func shouldLogResponseBody(url string) bool {
