@@ -13,13 +13,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/derethil/mise/internal/config"
 	"github.com/derethil/mise/internal/config/section"
+	"github.com/derethil/mise/internal/procutil"
 	genai "github.com/firebase/genkit/go/ai"
 	"github.com/firebase/genkit/go/plugins/ollama"
+	"github.com/gofrs/flock"
 	"github.com/ollama/ollama/api"
 )
 
@@ -115,20 +116,11 @@ func startOllama(ctx context.Context, cfg section.ProviderConfig) error {
 		return err
 	}
 
-	lock, err := os.OpenFile(filepath.Join(config.CacheDir, "ollama-start.lock"), os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
+	lock := flock.New(filepath.Join(config.CacheDir, "ollama-start.lock"))
+	if _, err := lock.TryLockContext(ctx, 100*time.Millisecond); err != nil {
 		return err
 	}
-
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		_ = lock.Close()
-		return err
-	}
-
-	defer func() {
-		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-		_ = lock.Close()
-	}()
+	defer func() { _ = lock.Unlock() }()
 
 	if err := CheckOllama(ctx, cfg); err == nil {
 		slog.DebugContext(ctx, "Ollama became available while waiting for startup lock", slog.String("base_url", cfg.BaseURL))
@@ -138,8 +130,7 @@ func startOllama(ctx context.Context, cfg section.ProviderConfig) error {
 	}
 
 	command := exec.CommandContext(ctx, "ollama", "serve")
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	command.Cancel = func() error { return terminateProcessGroup(command.Process.Pid) }
+	procutil.StopOnCancel(command)
 	command.Stdout = io.Discard
 	command.Stderr = io.Discard
 
@@ -171,7 +162,7 @@ func startOllama(ctx context.Context, cfg section.ProviderConfig) error {
 
 		select {
 		case <-waitCtx.Done():
-			_ = terminateProcessGroup(command.Process.Pid)
+			_ = procutil.Stop(command)
 			<-done
 			slog.ErrorContext(ctx, "Ollama did not become ready before the startup timeout",
 				slog.String("base_url", cfg.BaseURL),
@@ -183,22 +174,6 @@ func startOllama(ctx context.Context, cfg section.ProviderConfig) error {
 		case <-ticker.C:
 		}
 	}
-}
-
-func terminateProcessGroup(pid int) error {
-	err := syscall.Kill(-pid, syscall.SIGTERM)
-	if err != nil && !errors.Is(err, syscall.ESRCH) {
-		return err
-	}
-
-	go func() {
-		time.Sleep(5 * time.Second)
-		if err := syscall.Kill(-pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
-			slog.Warn("could not force-stop Ollama process group", slog.Int("pid", pid), slog.Any("error", err))
-		}
-	}()
-
-	return nil
 }
 
 func ollamaConfig(cfg GenerateConfig) any {
