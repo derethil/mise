@@ -5,20 +5,32 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
+	"os"
+	"path/filepath"
 
 	"github.com/tidwall/gjson"
 )
 
-type RecipeService struct {
-	client *Client
-}
+type RecipeService struct{ ResourceService[*Recipe] }
 
 type Recipe struct {
 	ID   int
 	Name string
 
 	raw []byte
+}
+
+func (r *Recipe) UnmarshalJSON(data []byte) error {
+	parsed, err := parseRecipe(bytes.Clone(data))
+	if err != nil {
+		return err
+	}
+
+	*r = *parsed
+	return nil
 }
 
 func (r *Recipe) JSON() []byte {
@@ -65,6 +77,45 @@ func (s *RecipeService) Update(ctx context.Context, id int, raw []byte) error {
 
 	_, err = s.client.Request(ctx, http.MethodPut, fmt.Sprintf("recipe/%d/", id), recipe.JSON())
 	return err
+}
+
+func (s *RecipeService) SetImage(ctx context.Context, id int, path string) error {
+	image, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("failed to read recipe image: %w", err)
+	}
+
+	var form bytes.Buffer
+	writer := multipart.NewWriter(&form)
+
+	header := textproto.MIMEHeader{}
+	header.Set("Content-Disposition", fmt.Sprintf(`form-data; name="image"; filename=%q`, filepath.Base(path)))
+	header.Set("Content-Type", http.DetectContentType(image))
+
+	part, err := writer.CreatePart(header)
+	if err != nil {
+		return err
+	}
+	if _, err := part.Write(image); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+
+	url := fmt.Sprintf("%s/recipe/%d/image/", s.client.baseURL, id)
+	logBody := fmt.Sprintf("<multipart image %s, %d bytes>", filepath.Base(path), len(image))
+
+	body, err := s.client.send(ctx, http.MethodPut, url, form.Bytes(), writer.FormDataContentType(), logBody)
+	if err != nil {
+		return err
+	}
+
+	if saved := gjson.GetBytes(body, "image"); !saved.Exists() || saved.Type == gjson.Null {
+		return fmt.Errorf("%w: tandoor did not save the image for recipe %d", ErrTandoorRequestFailed, id)
+	}
+
+	return nil
 }
 
 func parseRecipe(raw []byte) (*Recipe, error) {

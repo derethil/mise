@@ -44,7 +44,7 @@ func NewClient(baseURL, token string) *Client {
 		httpClient: &http.Client{},
 	}
 
-	c.Recipes = &RecipeService{client: c}
+	c.Recipes = &RecipeService{ResourceService[*Recipe]{client: c, endpoint: "recipe/"}}
 	c.Foods = &FoodService{ResourceService[Food]{client: c, endpoint: "food/"}}
 	c.Units = &UnitService{ResourceService[Unit]{client: c, endpoint: "unit/"}}
 	c.Keywords = &KeywordService{ResourceService[Keyword]{client: c, endpoint: "keyword/"}}
@@ -62,6 +62,14 @@ func (c *Client) Request(ctx context.Context, method, endpoint string, payload [
 }
 
 func (c *Client) requestURL(ctx context.Context, method, url string, payload []byte) ([]byte, error) {
+	if payload == nil {
+		return c.send(ctx, method, url, nil, "", "")
+	}
+
+	return c.send(ctx, method, url, payload, "application/json", string(payload))
+}
+
+func (c *Client) send(ctx context.Context, method, url string, payload []byte, contentType, logBody string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
@@ -76,14 +84,14 @@ func (c *Client) requestURL(ctx context.Context, method, url string, payload []b
 	}
 
 	req.Header.Set("Authorization", "Bearer "+c.token)
-	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 
 	slog.DebugContext(ctx, "sending tandoor request",
 		slog.String("method", method),
 		slog.String("url", url),
-		slog.String("request_body", string(payload)),
+		slog.String("request_body", logBody),
 	)
 
 	resp, err := c.httpClient.Do(req)
@@ -125,9 +133,9 @@ func (c *Client) requestURL(ctx context.Context, method, url string, payload []b
 		}
 	}
 
-	contentType := resp.Header.Get("Content-Type")
-	if contentType != "" && !strings.Contains(contentType, "json") {
-		return nil, fmt.Errorf("%w: %s returned %s instead of JSON", ErrTandoorRequestFailed, resp.Request.URL, contentType)
+	respType := resp.Header.Get("Content-Type")
+	if respType != "" && !strings.Contains(respType, "json") {
+		return nil, fmt.Errorf("%w: %s returned %s instead of JSON", ErrTandoorRequestFailed, resp.Request.URL, respType)
 	}
 
 	return respBody, nil

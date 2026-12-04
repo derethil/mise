@@ -37,3 +37,18 @@ func (s *ResourceService[T]) All(ctx context.Context, kv ...string) ([]T, error)
 
 	return RequestAllPages[T](ctx, s.client, endpoint)
 }
+
+func (s *ResourceService[T]) Create(ctx context.Context, payload []byte) (T, error) {
+	var created T
+
+	body, err := s.client.Request(ctx, http.MethodPost, s.endpoint, payload)
+	if err != nil {
+		return created, err
+	}
+
+	if err := json.Unmarshal(body, &created); err != nil {
+		return created, fmt.Errorf("invalid create response: %w", err)
+	}
+
+	return created, nil
+}
