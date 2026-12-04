@@ -18,6 +18,8 @@ func Transcribe(ctx context.Context, modelCfg string, audioPath string, confirm 
 		return "", err
 	}
 
+	defer withLogContext(ctx)()
+
 	model := cwhisper.Whisper_init(ModelPath(modelCfg))
 	if model == nil {
 		return "", fmt.Errorf("failed to load whisper model %q", modelCfg)
