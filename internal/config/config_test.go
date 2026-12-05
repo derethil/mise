@@ -117,9 +117,10 @@ func (s *ConfigSuite) TestGeneratedDefaultTextDoesNotSetFlagValue() {
 
 func (s *ConfigSuite) TestLabelConfiguredFlagsLabelsKeysSetInConfig() {
 	s.writeConfigFile("[import]\nsort_steps = false\n[extract]\nformat = \"\"\nytdlp_args = [\"--a\", \"--b\"]\n")
+	handwritten := &cli.BoolFlag{Name: "sort-steps", Usage: "handwritten"}
 	flags := FlagsForCommand("import")
 
-	s.Require().NoError(LabelConfiguredFlags(DefaultConfigPath(), flags))
+	s.Require().NoError(LabelConfiguredFlags(DefaultConfigPath(), append(flags, handwritten)))
 
 	help := map[string]string{}
 	for _, flag := range flags {
@@ -129,6 +130,7 @@ func (s *ConfigSuite) TestLabelConfiguredFlagsLabelsKeysSetInConfig() {
 	s.Contains(help["format"], `(config: "")`)
 	s.Contains(help["yt-dlp-arg"], "(config: --a,--b)")
 	s.Contains(help["keyword"], "(default: false)")
+	s.NotContains(handwritten.String(), "(config:")
 }
 
 func flagNames(flags []cli.Flag) []string {

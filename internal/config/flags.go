@@ -8,6 +8,8 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+var generatedFlags = map[cli.Flag]schemaField{}
+
 func Flags() []cli.Flag {
 	return FlagsForCommand("")
 }
@@ -20,7 +22,9 @@ func FlagsForCommand(command string) []cli.Flag {
 			return
 		}
 
-		flags = append(flags, newFlag(f))
+		flag := newFlag(f)
+		generatedFlags[flag] = f
+		flags = append(flags, flag)
 	})
 
 	return flags
@@ -77,15 +81,8 @@ func LabelConfiguredFlags(configPath string, flags []cli.Flag) error {
 		return err
 	}
 
-	fields := map[string]schemaField{}
-	walkSchema(reflect.TypeFor[Config](), "", func(f schemaField) {
-		if f.FlagName != "" {
-			fields[f.FlagName] = f
-		}
-	})
-
 	for _, flag := range flags {
-		f, ok := fields[flag.Names()[0]]
+		f, ok := generatedFlags[flag]
 		if !ok || !configured.Exists(f.Key) {
 			continue
 		}
