@@ -57,7 +57,7 @@ func sortFailureMessage(err error) string {
 	case errors.Is(err, errUnsafeSort):
 		return err.Error()
 	case errors.Is(err, tandoor.ErrTandoorNotFound):
-		return "this Tandoor version has no AI step sort (it needs 2.6.15 or newer)"
+		return "this Tandoor version has no AI step sort"
 	default:
 		return "Tandoor's AI step sort failed. Run with -v for details"
 	}

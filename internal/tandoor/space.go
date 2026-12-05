@@ -15,6 +15,10 @@ type Space struct {
 	ID                  int  `json:"id"`
 	AIEnabled           bool `json:"ai_enabled"`
 	AIDefaultProviderID *int `json:"ai_default_provider_id"`
+
+	AIDefaultProvider *struct {
+		ID int `json:"id"`
+	} `json:"ai_default_provider"`
 }
 
 func (s *SpaceService) Current(ctx context.Context) (Space, error) {
@@ -27,6 +31,10 @@ func (s *SpaceService) Current(ctx context.Context) (Space, error) {
 
 	if err := json.Unmarshal(body, &space); err != nil {
 		return space, fmt.Errorf("invalid space response: %w", err)
+	}
+
+	if space.AIDefaultProviderID == nil && space.AIDefaultProvider != nil {
+		space.AIDefaultProviderID = &space.AIDefaultProvider.ID
 	}
 
 	return space, nil
