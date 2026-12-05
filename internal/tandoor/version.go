@@ -27,7 +27,7 @@ func (c *Client) VersionSupported(ctx context.Context) (version string, supporte
 
 func (c *Client) Version(ctx context.Context) (string, error) {
 	url := fmt.Sprintf("%s/openapi/?format=json", c.rootURL)
-	body, err := c.requestURL(ctx, http.MethodGet, url, nil)
+	body, err := c.requestURL(ctx, c.timeout, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}

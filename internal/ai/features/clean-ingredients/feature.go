@@ -92,7 +92,7 @@ func (c *Feature) Register(r ai.Registry) error {
 	genkit.DefineSchemaFor[CleanIngredientBatchInput](r.Genkit)
 	genkit.DefineSchemaFor[CleanedRowBatch](r.Genkit)
 
-	c.prompt = genkit.LookupDataPrompt[CleanIngredientBatchInput, *CleanedRowBatch](r.Genkit, "clean_ingredients")
+	c.prompt = genkit.LookupDataPrompt[CleanIngredientBatchInput, *CleanedRowBatch](r.Genkit, "clean-ingredients/clean_ingredients")
 	if c.prompt == nil {
 		return fmt.Errorf("%w: clean_ingredients", ai.ErrPromptNotFound)
 	}

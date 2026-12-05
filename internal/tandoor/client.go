@@ -18,6 +18,7 @@ import (
 
 const (
 	defaultTimeout = 30 * time.Second
+	aiTimeout      = 5 * time.Minute
 	maxErrorDetail = 500
 )
 
@@ -30,10 +31,12 @@ type Client struct {
 	timeout    time.Duration
 	httpClient *http.Client
 
-	Recipes  *RecipeService
-	Foods    *FoodService
-	Units    *UnitService
-	Keywords *KeywordService
+	Recipes     *RecipeService
+	Foods       *FoodService
+	Units       *UnitService
+	Keywords    *KeywordService
+	AIProviders *AIProviderService
+	Spaces      *SpaceService
 }
 
 func NewClient(baseURL, token string) *Client {
@@ -51,6 +54,8 @@ func NewClient(baseURL, token string) *Client {
 	c.Foods = &FoodService{ResourceService[Food]{client: c, endpoint: "food/"}}
 	c.Units = &UnitService{ResourceService[Unit]{client: c, endpoint: "unit/"}}
 	c.Keywords = &KeywordService{ResourceService[Keyword]{client: c, endpoint: "keyword/"}}
+	c.AIProviders = &AIProviderService{ResourceService[AIProvider]{client: c, endpoint: "ai-provider/"}}
+	c.Spaces = &SpaceService{client: c}
 
 	return c
 }
@@ -60,20 +65,24 @@ func FromConfig(cfg config.Config) *Client {
 }
 
 func (c *Client) Request(ctx context.Context, method, endpoint string, payload []byte) ([]byte, error) {
-	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
-	return c.requestURL(ctx, method, url, payload)
+	return c.requestWithTimeout(ctx, c.timeout, method, endpoint, payload)
 }
 
-func (c *Client) requestURL(ctx context.Context, method, url string, payload []byte) ([]byte, error) {
+func (c *Client) requestWithTimeout(ctx context.Context, timeout time.Duration, method, endpoint string, payload []byte) ([]byte, error) {
+	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
+	return c.requestURL(ctx, timeout, method, url, payload)
+}
+
+func (c *Client) requestURL(ctx context.Context, timeout time.Duration, method, url string, payload []byte) ([]byte, error) {
 	if payload == nil {
-		return c.send(ctx, method, url, nil, "", "")
+		return c.send(ctx, timeout, method, url, nil, "", "")
 	}
 
-	return c.send(ctx, method, url, payload, "application/json", string(payload))
+	return c.send(ctx, timeout, method, url, payload, "application/json", string(payload))
 }
 
-func (c *Client) send(ctx context.Context, method, url string, payload []byte, contentType, logBody string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+func (c *Client) send(ctx context.Context, timeout time.Duration, method, url string, payload []byte, contentType, logBody string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	var body io.Reader

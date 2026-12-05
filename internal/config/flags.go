@@ -3,19 +3,18 @@ package config
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/urfave/cli/v3"
 )
 
+var generatedFlags = map[cli.Flag]schemaField{}
+
 func Flags() []cli.Flag {
-	return flagsFor("")
+	return FlagsForCommand("")
 }
 
 func FlagsForCommand(command string) []cli.Flag {
-	return flagsFor(command)
-}
-
-func flagsFor(command string) []cli.Flag {
 	var flags []cli.Flag
 
 	walkSchema(reflect.TypeFor[Config](), "", func(f schemaField) {
@@ -23,14 +22,16 @@ func flagsFor(command string) []cli.Flag {
 			return
 		}
 
-		flags = append(flags, newFlag(f))
+		flag := newFlag(f)
+		generatedFlags[flag] = f
+		flags = append(flags, flag)
 	})
 
 	return flags
 }
 
 func newFlag(f schemaField) cli.Flag {
-	defaultText := flagDefaultText(f.Key)
+	defaultText := valueText(defaultConfig, f)
 	var aliases []string
 	if f.Alias != "" {
 		aliases = []string{f.Alias}
@@ -65,18 +66,47 @@ func (f *stringSliceFlag) IsMultiValueFlag() bool {
 	return false
 }
 
-func flagDefaultText(key string) string {
-	var value reflect.Value
-
-	walkSchema(reflect.TypeFor[Config](), "", func(f schemaField) {
-		if f.Key == key {
-			value = reflect.ValueOf(defaultConfig).FieldByIndex(f.Index)
-		}
-	})
-
-	if !value.IsValid() || (value.Kind() == reflect.Slice && value.Len() == 0) {
-		return ""
+func valueText(cfg Config, f schemaField) string {
+	value := reflect.ValueOf(cfg).FieldByIndex(f.Index).Interface()
+	if values, ok := value.([]string); ok {
+		return strings.Join(values, ",")
 	}
 
-	return fmt.Sprint(value.Interface())
+	return fmt.Sprint(value)
+}
+
+func LabelConfiguredFlags(configPath string, flags []cli.Flag) error {
+	cfg, configured, err := load(configPath, nil)
+	if err != nil {
+		return err
+	}
+
+	for _, flag := range flags {
+		f, ok := generatedFlags[flag]
+		if !ok || !configured.Exists(f.Key) {
+			continue
+		}
+
+		text := valueText(cfg, f)
+		if text == "" {
+			text = `""`
+		}
+
+		setHelpText(flag, fmt.Sprintf("%s (config: %s)", f.Usage, text))
+	}
+
+	return nil
+}
+
+func setHelpText(flag cli.Flag, usage string) {
+	switch f := flag.(type) {
+	case *cli.BoolFlag:
+		f.Usage, f.HideDefault = usage, true
+	case *cli.IntFlag:
+		f.Usage, f.HideDefault = usage, true
+	case *cli.StringFlag:
+		f.Usage, f.HideDefault = usage, true
+	case *stringSliceFlag:
+		f.Usage, f.HideDefault = usage, true
+	}
 }

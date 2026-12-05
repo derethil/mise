@@ -150,6 +150,18 @@ func (s *ClientSuite) TestRecipesCreate_InvalidResponse() {
 	s.Error(err)
 }
 
+func (s *ClientSuite) TestRecipesSortSteps() {
+	s.response = map[string]any{"name": "Sorted Tacos"}
+
+	sorted, err := s.client.Recipes.SortSteps(s.T().Context(), 3, []byte(`{"name": "Tacos"}`))
+
+	s.Require().NoError(err)
+	s.JSONEq(`{"name": "Sorted Tacos"}`, string(sorted))
+	s.Equal(http.MethodPost, s.lastMethod)
+	s.Equal("/api/ai-step-sort/", s.lastPath)
+	s.Equal("provider=3", s.lastQuery)
+}
+
 func (s *ClientSuite) writeJPEG() string {
 	path := filepath.Join(s.T().TempDir(), "thumbnail.jpg")
 	s.Require().NoError(os.WriteFile(path, []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F'}, 0o644))

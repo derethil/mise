@@ -10,6 +10,7 @@ import (
 	"net/textproto"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/tidwall/gjson"
 )
@@ -79,6 +80,21 @@ func (s *RecipeService) Update(ctx context.Context, id int, raw []byte) error {
 	return err
 }
 
+func (s *RecipeService) SortSteps(ctx context.Context, providerID int, payload []byte) ([]byte, error) {
+	endpoint := constructURL("ai-step-sort/", map[string]string{"provider": strconv.Itoa(providerID)})
+
+	body, err := s.client.requestWithTimeout(ctx, aiTimeout, http.MethodPost, endpoint, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	if !gjson.ValidBytes(body) {
+		return nil, fmt.Errorf("%w: step sort returned invalid JSON", ErrTandoorRequestFailed)
+	}
+
+	return body, nil
+}
+
 func (s *RecipeService) SetImage(ctx context.Context, id int, path string) error {
 	image, err := os.ReadFile(path)
 	if err != nil {
@@ -106,7 +122,7 @@ func (s *RecipeService) SetImage(ctx context.Context, id int, path string) error
 	url := fmt.Sprintf("%s/recipe/%d/image/", s.client.baseURL, id)
 	logBody := fmt.Sprintf("<multipart image %s, %d bytes>", filepath.Base(path), len(image))
 
-	body, err := s.client.send(ctx, http.MethodPut, url, form.Bytes(), writer.FormDataContentType(), logBody)
+	body, err := s.client.send(ctx, s.client.timeout, http.MethodPut, url, form.Bytes(), writer.FormDataContentType(), logBody)
 	if err != nil {
 		return err
 	}

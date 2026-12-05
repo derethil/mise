@@ -19,7 +19,7 @@ func ensureKeywordSchema(path string) (string, error) {
 	}
 	if err != nil {
 		return "", cliutil.ErrWithUserMessage(err,
-			"--keyword needs a keyword schema, but none was found at %s. Set keywords.schema_file or drop --keyword.", path)
+			"Assigning keywords needs a keyword schema, but none was found at %s. Set keywords.schema_file, or turn off import.keywords (--keyword=false).", path)
 	}
 
 	return strings.TrimSpace(string(data)), nil

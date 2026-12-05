@@ -24,7 +24,6 @@ const (
 	flagCookiesFile        = "cookies-file"
 	flagCookiesFromBrowser = "cookies-from-browser"
 	flagDryRun             = "dry-run"
-	flagKeyword            = "keyword"
 )
 
 var Command = &cli.Command{
@@ -41,12 +40,6 @@ var Command = &cli.Command{
 		&cli.BoolFlag{
 			Name:     flagDryRun,
 			Usage:    "Run the whole import and print the recipe it would create, without creating it",
-			Category: "ACTION OPTIONS",
-		},
-		&cli.BoolFlag{
-			Name:     flagKeyword,
-			Aliases:  []string{"k"},
-			Usage:    "Assign keywords to the imported recipe using your keyword schema",
 			Category: "ACTION OPTIONS",
 		},
 	}, config.FlagsForCommand("import")...),
@@ -112,8 +105,15 @@ var Command = &cli.Command{
 			return cliutil.AIUserError(err, model.String())
 		}
 
-		if cmd.Bool(flagKeyword) {
+		if cfg.Import.AssignKeywords {
 			if tagger.Schema, err = ensureKeywordSchema(cfg.Keywords.SchemaFile); err != nil {
+				return err
+			}
+		}
+
+		var sortProvider *tandoor.AIProvider
+		if cfg.Import.SortSteps {
+			if sortProvider, err = selectSortProvider(ctx, tclient); err != nil {
 				return err
 			}
 		}
@@ -148,6 +148,12 @@ var Command = &cli.Command{
 			return err
 		}
 
+		if sortProvider != nil {
+			if payload, err = cliutil.SortSteps(ctx, tclient, *sortProvider, payload); err != nil {
+				return err
+			}
+		}
+
 		if cmd.Bool(flagDryRun) {
 			fmt.Println(string(payload))
 			slog.InfoContext(ctx, "Dry run complete. No recipe was created.")
@@ -161,7 +167,7 @@ var Command = &cli.Command{
 			return err
 		}
 
-		if cmd.Bool(flagKeyword) {
+		if cfg.Import.AssignKeywords {
 			if err := assignKeywords(ctx, tclient, tagger, model.String(), cfg, created.ID); err != nil {
 				slog.WarnContext(ctx, fmt.Sprintf("Could not assign keywords to recipe %d: %s", created.ID, cliutil.UserMessage(err)))
 			}
@@ -184,4 +190,17 @@ func progressPrinter() video.ProgressFunc {
 			Completed: p.Completed,
 		})
 	}
+}
+
+func selectSortProvider(ctx context.Context, tclient *tandoor.Client) (*tandoor.AIProvider, error) {
+	provider, err := cliutil.SelectTandoorAIProvider(ctx, tclient)
+	if errors.Is(err, cliutil.ErrTandoorAIUnavailable) {
+		return nil, cliutil.ErrWithUserMessage(err,
+			"%s To import without sorting, pass --sort=false or turn off import.sort_steps.", cliutil.UserMessage(err))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &provider, nil
 }

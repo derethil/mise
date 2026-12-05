@@ -20,6 +20,13 @@ autostart = false
 keep = [] # Keywords to preserve when using recipe keyword --replace
 # schema_file = "$XDG_CONFIG_HOME/mise/keyword_schema.md"
 
+[import]
+keywords = false # Assign keywords to imported recipes 
+sort_steps = false # Sort ingredients into steps with Tandoor's builtin AI step sort 
+
+[normalize]
+sort_steps = false # Sort ingredients into steps with Tandoor's builtin AI step sort after normalizing
+
 [extract]
 format = "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best"
 max_duration_minutes = 30 # Refuse videos longer than this (0 disables the check)
