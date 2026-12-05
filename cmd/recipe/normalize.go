@@ -2,9 +2,11 @@ package recipe
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 
 	"github.com/derethil/mise/internal/ai"
 	"github.com/derethil/mise/internal/ai/features/clean-ingredients"
@@ -15,6 +17,7 @@ import (
 	"github.com/derethil/mise/internal/config/section"
 	"github.com/derethil/mise/internal/runs"
 	"github.com/derethil/mise/internal/tandoor"
+	"github.com/tidwall/gjson"
 	"github.com/urfave/cli/v3"
 )
 
@@ -25,7 +28,7 @@ var normalizeCmd = &cli.Command{
 	Arguments: []cli.Argument{
 		&cli.IntArg{Name: "id"},
 	},
-	Flags: []cli.Flag{
+	Flags: append(config.FlagsForCommand("recipe normalize"), []cli.Flag{
 		&cli.BoolFlag{
 			Name:    "dry-run",
 			Usage:   "Log the proposed changes without writing them",
@@ -51,6 +54,15 @@ var normalizeCmd = &cli.Command{
 			Usage: "How many ingredient rows to send to the model per call",
 			Value: 2,
 		},
+	}...),
+	Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+		configPath := cliutil.ResolveFlag(cmd, cliutil.GlobalFlagConfig, config.DefaultConfigPath())
+		cfg, err := config.Load(cmd, configPath)
+		if err != nil {
+			return ctx, err
+		}
+
+		return config.NewContext(ctx, cfg), nil
 	},
 	Action: func(ctx context.Context, cmd *cli.Command) error {
 		if err := validateSelector(cmd); err != nil {
@@ -59,6 +71,15 @@ var normalizeCmd = &cli.Command{
 
 		cfg := config.FromContext(ctx)
 		tclient := tandoor.FromConfig(cfg)
+
+		var sortProvider *tandoor.AIProvider
+		if cfg.Normalize.SortSteps {
+			provider, err := cliutil.SelectTandoorAIProvider(ctx, tclient)
+			if err != nil {
+				return err
+			}
+			sortProvider = &provider
+		}
 
 		feature, model, cancelOllama, err := cliutil.LoadFeature[*cleaningredients.Feature](ctx, cmd, section.ModelSmall, ai.Deps{Tandoor: tclient})
 		if err != nil {
@@ -80,7 +101,7 @@ var normalizeCmd = &cli.Command{
 		dryRun := cmd.Bool("dry-run")
 
 		run := func(ctx context.Context, id int) error {
-			return normalizeRecipe(ctx, tclient, feature, model, cfg, id, dryRun, cache)
+			return normalizeRecipe(ctx, tclient, feature, model, cfg, id, dryRun, sortProvider, cache)
 		}
 
 		if !isBulkRun(cmd) {
@@ -91,7 +112,7 @@ var normalizeCmd = &cli.Command{
 	},
 }
 
-func normalizeRecipe(ctx context.Context, tclient *tandoor.Client, feature *cleaningredients.Feature, model providers.ModelRef, cfg config.Config, id int, dryRun bool, cache *runs.Store) (err error) {
+func normalizeRecipe(ctx context.Context, tclient *tandoor.Client, feature *cleaningredients.Feature, model providers.ModelRef, cfg config.Config, id int, dryRun bool, sortProvider *tandoor.AIProvider, cache *runs.Store) (err error) {
 	defer func() {
 		if err != nil {
 			err = fmt.Errorf("recipe %d: %w", id, err)
@@ -110,12 +131,25 @@ func normalizeRecipe(ctx context.Context, tclient *tandoor.Client, feature *clea
 
 	printChanges(ctx, changes)
 
+	sorted := false
+	if sortProvider != nil {
+		resorted, err := cliutil.SortSteps(ctx, tclient, *sortProvider, updated)
+		if err != nil {
+			return err
+		}
+
+		if !sameSteps(updated, resorted) {
+			updated, sorted = resorted, true
+			fmt.Println("\nIngredients sorted into steps.")
+		}
+	}
+
 	if dryRun {
 		slog.InfoContext(ctx, "Dry run complete. No changes were written.")
 		return nil
 	}
 
-	if len(changes) == 0 {
+	if len(changes) == 0 && !sorted {
 		cache.MarkOK(ctx, id)
 		return nil
 	}
@@ -152,6 +186,16 @@ func runNormalization(ctx context.Context, feature *cleaningredients.Feature, mo
 	}
 
 	return updated, changes, nil
+}
+
+func sameSteps(a, b []byte) bool {
+	var stepsA, stepsB any
+	if json.Unmarshal([]byte(gjson.GetBytes(a, "steps").Raw), &stepsA) != nil ||
+		json.Unmarshal([]byte(gjson.GetBytes(b, "steps").Raw), &stepsB) != nil {
+		return false
+	}
+
+	return reflect.DeepEqual(stepsA, stepsB)
 }
 
 func printChanges(ctx context.Context, changes []cleaningredients.Change) {

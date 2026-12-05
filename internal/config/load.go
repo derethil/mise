@@ -86,11 +86,13 @@ func envValues() func(string, string) (string, any) {
 func flagValues(cmd *cli.Command) map[string]any {
 	values := map[string]any{}
 
-	walkSchema(reflect.TypeFor[Config](), "", func(f schemaField) {
-		if f.FlagName != "" && cmd.IsSet(f.FlagName) {
-			values[f.Key] = flagValue(cmd, f)
+	for _, command := range cmd.Lineage() {
+		for _, flag := range command.Flags {
+			if f, ok := generatedFlags[flag]; ok && cmd.IsSet(f.FlagName) {
+				values[f.Key] = flagValue(cmd, f)
+			}
 		}
-	})
+	}
 
 	return values
 }

@@ -149,7 +149,7 @@ var Command = &cli.Command{
 		}
 
 		if sortProvider != nil {
-			if payload, err = sortSteps(ctx, tclient, *sortProvider, payload); err != nil {
+			if payload, err = cliutil.SortSteps(ctx, tclient, *sortProvider, payload); err != nil {
 				return err
 			}
 		}
@@ -190,4 +190,17 @@ func progressPrinter() video.ProgressFunc {
 			Completed: p.Completed,
 		})
 	}
+}
+
+func selectSortProvider(ctx context.Context, tclient *tandoor.Client) (*tandoor.AIProvider, error) {
+	provider, err := cliutil.SelectTandoorAIProvider(ctx, tclient)
+	if errors.Is(err, cliutil.ErrTandoorAIUnavailable) {
+		return nil, cliutil.ErrWithUserMessage(err,
+			"%s To import without sorting, pass --sort=false or turn off import.sort_steps.", cliutil.UserMessage(err))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &provider, nil
 }

@@ -102,6 +102,13 @@ func (s *ConfigSuite) TestOnlyExplicitFlagsAreGenerated() {
 	)
 }
 
+func (s *ConfigSuite) TestSharedFlagNameOnlySetsItsOwnCommandsKey() {
+	cfg := s.loadWithFlags(FlagsForCommand("recipe normalize"), "--sort")
+
+	s.True(cfg.Normalize.SortSteps)
+	s.False(cfg.Import.SortSteps)
+}
+
 func (s *ConfigSuite) TestGeneratedDefaultTextDoesNotSetFlagValue() {
 	var maxDuration *cli.IntFlag
 	for _, flag := range FlagsForCommand("import") {

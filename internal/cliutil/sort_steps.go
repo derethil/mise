@@ -1,4 +1,4 @@
-package importcmd
+package cliutil
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derethil/mise/internal/cliutil"
 	"github.com/derethil/mise/internal/tandoor"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -18,20 +17,9 @@ import (
 
 var errUnsafeSort = errors.New("step sort changed the recipe")
 
-func selectSortProvider(ctx context.Context, tclient *tandoor.Client) (*tandoor.AIProvider, error) {
-	provider, err := cliutil.SelectTandoorAIProvider(ctx, tclient)
-	if errors.Is(err, cliutil.ErrTandoorAIUnavailable) {
-		return nil, cliutil.ErrWithUserMessage(err,
-			"%s To import without sorting, pass --sort=false or turn off import.sort_steps.", cliutil.UserMessage(err))
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return &provider, nil
-}
-
-func sortSteps(ctx context.Context, tclient *tandoor.Client, provider tandoor.AIProvider, payload []byte) ([]byte, error) {
+// SortSteps asks Tandoor to place ingredients into the steps that use them. A failed
+// or unsafe sort is logged and the payload is returned unchanged.
+func SortSteps(ctx context.Context, tclient *tandoor.Client, provider tandoor.AIProvider, payload []byte) ([]byte, error) {
 	slog.InfoContext(ctx, fmt.Sprintf("Sorting ingredients into steps with %s...", provider.Name))
 
 	response, err := tclient.Recipes.SortSteps(ctx, provider.ID, payload)
@@ -76,6 +64,8 @@ func mergeSortedSteps(original, response []byte) ([]byte, error) {
 	}
 
 	unplaced := ingredientsByKey(originalSteps)
+	originals := originalSteps.Array()
+	claimed := make([]bool, len(originals))
 	var steps []map[string]any
 
 	for _, step := range sortedSteps.Array() {
@@ -90,11 +80,12 @@ func mergeSortedSteps(original, response []byte) ([]byte, error) {
 			continue
 		}
 
-		steps = append(steps, map[string]any{
-			"instruction": instruction,
-			"order":       len(steps),
-			"ingredients": ingredients,
-		})
+		fields := originalStepFields(originals, claimed, instruction)
+		fields["instruction"] = instruction
+		fields["order"] = len(steps)
+		fields["ingredients"] = ingredients
+
+		steps = append(steps, fields)
 	}
 
 	for _, remaining := range unplaced {
@@ -114,6 +105,24 @@ func mergeSortedSteps(original, response []byte) ([]byte, error) {
 	}
 
 	return pretty.Bytes(), nil
+}
+
+func originalStepFields(originals []gjson.Result, claimed []bool, instruction string) map[string]any {
+	fields := map[string]any{}
+
+	for i, original := range originals {
+		if claimed[i] || strings.TrimSpace(original.Get("instruction").String()) != strings.TrimSpace(instruction) {
+			continue
+		}
+
+		claimed[i] = true
+		if err := json.Unmarshal([]byte(original.Raw), &fields); err != nil {
+			return map[string]any{}
+		}
+		return fields
+	}
+
+	return fields
 }
 
 func ingredientsByKey(steps gjson.Result) map[string][]string {
