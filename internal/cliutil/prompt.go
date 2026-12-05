@@ -37,24 +37,28 @@ func SelectOption(question string, options []string) (string, error) {
 }
 
 func SelectOptionWithDefault(question string, options []string, defaultOption string) (string, error) {
-	cursor := slices.Index(options, defaultOption)
-	if cursor < 0 {
-		cursor = 0
-	}
-
-	prompt := promptui.Select{
-		Label:     question,
-		Items:     options,
-		CursorPos: cursor,
-	}
-
-	_, result, err := prompt.Run()
+	index, err := SelectIndexWithDefault(question, options, slices.Index(options, defaultOption))
 	if err != nil {
-		slog.Error("select option failed", "error", err)
 		return "", err
 	}
 
-	return result, nil
+	return options[index], nil
+}
+
+func SelectIndexWithDefault(question string, options []string, defaultIndex int) (int, error) {
+	prompt := promptui.Select{
+		Label:     question,
+		Items:     options,
+		CursorPos: max(defaultIndex, 0),
+	}
+
+	index, _, err := prompt.Run()
+	if err != nil {
+		slog.Error("select option failed", "error", err)
+		return 0, err
+	}
+
+	return index, nil
 }
 
 type PromptValidator func(input string) error
