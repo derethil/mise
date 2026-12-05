@@ -25,7 +25,7 @@
       '';
       src = ../.;
       tags = ["whisper"];
-      vendorHash = "sha256-bYUfhFaoDMfNp1vOwwuyFQC6+fIkDd7rSGb81ruOhGI=";
+      vendorHash = "sha256-FuIMznvHSFWqtFa28sTmYGkPYs1PxxlBHSGLETmyW1k=";
       version = "0.3.1";
     };
   in {
