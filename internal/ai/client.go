@@ -17,7 +17,7 @@ import (
 	"github.com/firebase/genkit/go/plugins/middleware"
 )
 
-//go:embed prompts
+//go:embed features/*/*.prompt
 var promptFS embed.FS
 
 type Client struct {
@@ -51,6 +51,7 @@ func newGenkitClient(ctx context.Context, configured []*providers.Provider, deps
 		genkit.WithPlugins(append(plugins, &middleware.Middleware{})...),
 		genkit.WithDefaultModel(models[0].String()),
 		genkit.WithPromptFS(promptFS),
+		genkit.WithPromptDir("features"),
 	)
 
 	for _, m := range models {

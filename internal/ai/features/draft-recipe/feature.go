@@ -52,7 +52,7 @@ func (f *Feature) Register(r ai.Registry) error {
 	genkit.DefineSchemaFor[DraftRecipeInput](r.Genkit)
 	genkit.DefineSchemaFor[DraftedRecipe](r.Genkit)
 
-	f.prompt = genkit.LookupDataPrompt[DraftRecipeInput, DraftedRecipe](r.Genkit, "draft_recipe")
+	f.prompt = genkit.LookupDataPrompt[DraftRecipeInput, DraftedRecipe](r.Genkit, "draft-recipe/draft_recipe")
 	if f.prompt == nil {
 		return fmt.Errorf("%w: draft_recipe", ai.ErrPromptNotFound)
 	}

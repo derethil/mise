@@ -101,7 +101,7 @@ func (f *Feature) Register(r ai.Registry) error {
 	genkit.DefineSchemaFor[AssignedKeyword](r.Genkit)
 	genkit.DefineSchemaFor[AssignedKeywords](r.Genkit)
 
-	f.prompt = genkit.LookupDataPrompt[AssignKeywordsInput, AssignedKeywords](r.Genkit, "assign_keywords")
+	f.prompt = genkit.LookupDataPrompt[AssignKeywordsInput, AssignedKeywords](r.Genkit, "assign-keywords/assign_keywords")
 	if f.prompt == nil {
 		return fmt.Errorf("%w: assign_keywords", ai.ErrPromptNotFound)
 	}
