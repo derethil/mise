@@ -93,7 +93,7 @@ func (s *ConfigSuite) TestOnlyExplicitFlagsAreGenerated() {
 		flagNames(Flags()),
 	)
 	s.Equal(
-		[]string{"format", "cookies-file", "cookies-from-browser", "impersonate", "yt-dlp-path", "yt-dlp-arg", "max-duration"},
+		[]string{"format", "cookies-file", "cookies-from-browser", "impersonate", "yt-dlp-path", "ffmpeg-path", "yt-dlp-arg", "max-duration", "default-language", "default-translate"},
 		flagNames(FlagsForCommand("import")),
 	)
 	s.Equal(
@@ -218,7 +218,7 @@ func (s *ConfigSuite) TestKeywordsKeepFlagAcceptsMultipleValues() {
 func (s *ConfigSuite) TestYtdlpArgFlagAcceptsMultipleValues() {
 	cfg := s.loadWithFlags(FlagsForCommand("import"), "--yt-dlp-arg=--no-playlist,--write-info-json")
 
-	s.Equal([]string{"--no-playlist", "--write-info-json"}, cfg.Video.YtdlpArgs)
+	s.Equal([]string{"--no-playlist", "--write-info-json"}, cfg.Extract.YtdlpArgs)
 }
 
 func (s *ConfigSuite) TestKeywordsKeepFromConfigFile() {

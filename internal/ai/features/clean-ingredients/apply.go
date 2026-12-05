@@ -107,3 +107,16 @@ func named(name string) any {
 
 	return map[string]string{"name": name}
 }
+
+func NewIngredient(row CleanedRow, originalText string, order int) (string, error) {
+	out, err := patchIngredient("{}", row)
+	if err != nil {
+		return "", err
+	}
+
+	if out, err = sjson.Set(out, "original_text", originalText); err != nil {
+		return "", err
+	}
+
+	return sjson.Set(out, "order", order)
+}

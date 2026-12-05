@@ -14,9 +14,11 @@ type Source struct {
 }
 
 type Media struct {
-	Source  Source
-	Path    string
-	WorkDir string
+	Source        Source
+	VideoPath     string
+	AudioPath     string
+	ThumbnailPath string
+	WorkDir       string
 }
 
 func deref[T any](p *T) T {

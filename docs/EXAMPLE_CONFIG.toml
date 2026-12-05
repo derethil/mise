@@ -14,7 +14,22 @@ autostart = false
 [models]
 # small = "ollama/qwen3:8b" # Model for simpler tasks, as provider/model
 # large = "ollama/qwen3:14b" # Model for harder tasks, as provider/model
+# whisper = "base.en" # Whisper model for transcription: tiny, base, small, medium, large, turbo (tiny/base/small/medium also accept an .en suffix for English-only)
 
 [keywords]
 keep = [] # Keywords to preserve when using recipe keyword --replace
 # schema_file = "$XDG_CONFIG_HOME/mise/keyword_schema.md"
+
+[extract]
+format = "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best"
+max_duration_minutes = 30 # Refuse videos longer than this (0 disables the check)
+# cookies_file = "/path/to/cookies.txt" # Netscape-format cookie jar for login-walled videos
+# cookies_from_browser = "firefox" # Browser to pull cookies from
+# impersonate = "chrome" # TLS client to impersonate, often required for Instagram
+# ytdlp_path = "/path/to/yt-dlp" # Empty resolves yt-dlp from PATH
+# ffmpeg_path = "/path/to/ffmpeg" # Empty resolves ffmpeg from PATH
+# ytdlp_args = [] # Extra arguments passed through to yt-dlp
+
+[transcription]
+default_language = "en" # Default language code for the import language prompt
+default_translate = false # Default answer for the import translate prompt

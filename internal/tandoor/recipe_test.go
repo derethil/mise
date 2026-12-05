@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -127,6 +129,59 @@ func (s *ClientSuite) TestRecipesUpdate_HTTPError() {
 	s.status = http.StatusForbidden
 
 	err := s.client.Recipes.Update(s.T().Context(), 42, []byte(`{"id": 42, "name": "Tacos"}`))
+
+	s.Error(err)
+}
+
+func (s *ClientSuite) TestRecipesCreate() {
+	s.response = map[string]any{"id": 99, "name": "Imported Tacos"}
+
+	recipe, err := s.client.Recipes.Create(s.T().Context(), []byte(`{"name": "Imported Tacos"}`))
+
+	s.Require().NoError(err)
+	s.Equal(99, recipe.ID)
+}
+
+func (s *ClientSuite) TestRecipesCreate_InvalidResponse() {
+	s.response = map[string]any{"name": "Imported Tacos"}
+
+	_, err := s.client.Recipes.Create(s.T().Context(), []byte(`{"name": "Imported Tacos"}`))
+
+	s.Error(err)
+}
+
+func (s *ClientSuite) writeJPEG() string {
+	path := filepath.Join(s.T().TempDir(), "thumbnail.jpg")
+	s.Require().NoError(os.WriteFile(path, []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F'}, 0o644))
+	return path
+}
+
+func (s *ClientSuite) TestRecipesSetImage_SendsDetectedContentType() {
+	var contentType string
+
+	s.server.Close()
+	s.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if reader, err := r.MultipartReader(); err == nil {
+			if part, err := reader.NextPart(); err == nil {
+				contentType = part.Header.Get("Content-Type")
+			}
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"image": "/media/recipes/x_42.jpg"}`))
+	}))
+	s.client = NewClient(s.server.URL, "test-token")
+
+	err := s.client.Recipes.SetImage(s.T().Context(), 42, s.writeJPEG())
+
+	s.Require().NoError(err)
+	s.Equal("image/jpeg", contentType, "tandoor picks the stored file extension from the part's content type")
+}
+
+func (s *ClientSuite) TestRecipesSetImage_NotSaved() {
+	s.response = map[string]any{"image": nil}
+
+	err := s.client.Recipes.SetImage(s.T().Context(), 42, s.writeJPEG())
 
 	s.Error(err)
 }

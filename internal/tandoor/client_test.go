@@ -170,3 +170,13 @@ func (s *ClientSuite) TestRequestRejectsNonJSONResponse() {
 	s.ErrorIs(err, ErrTandoorRequestFailed)
 	s.Contains(err.Error(), "instead of JSON")
 }
+
+func (s *ClientSuite) TestRequestErrorIncludesTandoorDetail() {
+	s.status = http.StatusBadRequest
+	s.response = map[string]any{"unit": []string{"This field is required."}}
+
+	_, err := s.client.Recipes.Create(s.T().Context(), []byte(`{}`))
+
+	s.ErrorIs(err, ErrTandoorRequestFailed)
+	s.ErrorContains(err, "This field is required.")
+}
