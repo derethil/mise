@@ -22,7 +22,7 @@ func selectSortProvider(ctx context.Context, tclient *tandoor.Client) (*tandoor.
 	provider, err := cliutil.SelectTandoorAIProvider(ctx, tclient)
 	if errors.Is(err, cliutil.ErrTandoorAIUnavailable) {
 		return nil, cliutil.ErrWithUserMessage(err,
-			"%s To import without sorting, pass --sort-steps=false or turn off import.sort_steps.", cliutil.UserMessage(err))
+			"%s To import without sorting, pass --sort=false or turn off import.sort_steps.", cliutil.UserMessage(err))
 	}
 	if err != nil {
 		return nil, err

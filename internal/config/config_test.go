@@ -93,7 +93,7 @@ func (s *ConfigSuite) TestOnlyExplicitFlagsAreGenerated() {
 		flagNames(Flags()),
 	)
 	s.Equal(
-		[]string{"keyword", "sort-steps", "format", "cookies-file", "cookies-from-browser", "impersonate", "yt-dlp-path", "ffmpeg-path", "yt-dlp-arg", "max-duration", "default-language", "default-translate"},
+		[]string{"keyword", "sort", "format", "cookies-file", "cookies-from-browser", "impersonate", "yt-dlp-path", "ffmpeg-path", "yt-dlp-arg", "max-duration", "default-language", "default-translate"},
 		flagNames(FlagsForCommand("import")),
 	)
 	s.Equal(
@@ -117,7 +117,7 @@ func (s *ConfigSuite) TestGeneratedDefaultTextDoesNotSetFlagValue() {
 
 func (s *ConfigSuite) TestLabelConfiguredFlagsLabelsKeysSetInConfig() {
 	s.writeConfigFile("[import]\nsort_steps = false\n[extract]\nformat = \"\"\nytdlp_args = [\"--a\", \"--b\"]\n")
-	handwritten := &cli.BoolFlag{Name: "sort-steps", Usage: "handwritten"}
+	handwritten := &cli.BoolFlag{Name: "sort", Usage: "handwritten"}
 	flags := FlagsForCommand("import")
 
 	s.Require().NoError(LabelConfiguredFlags(DefaultConfigPath(), append(flags, handwritten)))
@@ -126,7 +126,7 @@ func (s *ConfigSuite) TestLabelConfiguredFlagsLabelsKeysSetInConfig() {
 	for _, flag := range flags {
 		help[flag.Names()[0]] = flag.String()
 	}
-	s.Contains(help["sort-steps"], "(config: false)")
+	s.Contains(help["sort"], "(config: false)")
 	s.Contains(help["format"], `(config: "")`)
 	s.Contains(help["yt-dlp-arg"], "(config: --a,--b)")
 	s.Contains(help["keyword"], "(default: false)")
