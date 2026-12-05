@@ -20,7 +20,7 @@ Each output row must have a "kind" field, which is either "ingredient", "header"
 For "header" and "junk" rows, leave amount at 0 and unit/food/note empty.
 
 For "ingredient" rows, split original_text into:
-- amount: the number. A range ("400-600g") collapses to its midpoint (500).
+- amount: the number. A range ("400-600g") collapses to its midpoint (500). "Up to X" is not a range. When a row gives a main amount and an optional extra ("2 litres water, plus up to 250 ml more if needed"), use the main amount (2 litres) and put the extra in note.
 - unit: a measurement word only (g, cup, tbsp, tsp, etc.), never part of the food name. Counting words for the food itself, like "clove" in "garlic cloves", stay in the food name instead. Often empty. Normalize to whatever form is the standard in recipe writing - which is sometimes the full word ("cup"/"cups" -> "cup", since there's no shorter form in common use) and sometimes an abbreviation ("tablespoon"/"tablespoons" -> "tbsp", "ounce"/"ounces" -> "oz") - but never a bare single letter, since those are too easy to misread: lowercase "t" means teaspoon, write it as "tsp"; uppercase "T" means tablespoon, write it as "tbsp"; "c" means cup, write it as "cup". Always expand a single-letter unit to its full standard form rather than keeping (or introducing) one.
 - food: the ingredient itself, with no amount, unit, or preparation in it.
 - note: preparation or other detail ("sliced", "to taste").

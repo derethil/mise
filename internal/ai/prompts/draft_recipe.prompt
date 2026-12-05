@@ -23,6 +23,8 @@ The transcript is automatic speech recognition, so it makes mistakes, and food n
 Ingredients - one per element, written as a normal recipe line: amount, unit, food, then any preparation after a comma ("2 tbsp gochujang, divided", "3 garlic cloves, minced", "1 cup jasmine rice").
 - Use the amounts the video states. A video often never says one ("add some salt", "a splash of soy sauce"); then write the line without a quantity ("salt", "soy sauce"). Never invent or estimate an amount.
 - List each ingredient once, even when the method uses it in several places.
+- Exactly one food per line. Split a combined line into one line per food ("10 g ginger and 20 g garlic, made into a paste" becomes "10 g ginger, made into a paste" and "20 g garlic, made into a paste").
+- One amount per line. When a line gives a main amount and an optional extra, write the main amount first and the extra after a comma ("2 litres water, plus up to 250 ml more if needed").
 - Include everything the method uses, including basics like oil, salt, and water when the video uses them.
 - Keep section labels the recipe itself uses ("For the sauce:") as their own line, directly before the ingredients they introduce.
 
