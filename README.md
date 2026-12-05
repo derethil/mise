@@ -101,11 +101,10 @@ Global flags:
 
 ## Importing videos
 
-`mise import <url>` downloads a TikTok, Instagram, or YouTube video with
-`yt-dlp`, transcribes it locally, and drafts a recipe from the transcript and
-caption. It then runs the same flow as `mise recipe normalize` to match
-ingredients to your existing Tandoor foods and units and (optionally, with the
-`--keyword` flag) also runs the auto-keyword flow `mise recipe keyword`.
+While Tandoor does support importing recipes from social media, it is rather
+limited in that it only pulls from the description of the post, not the video
+itself. Mise creates a transcript of the video on top of that so many more
+videos can be imported automatically.
 
 **OCR is not supported yet so some steps may be missed.**
 

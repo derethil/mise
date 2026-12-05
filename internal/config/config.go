@@ -13,6 +13,7 @@ type Config struct {
 	Providers     section.ProvidersConfig     `key:"providers" category:"PROVIDER OPTIONS"`
 	Models        section.ModelsConfig        `key:"models"`
 	Keywords      section.KeywordsConfig      `key:"keywords" command:"recipe keyword"`
+	Import        section.ImportConfig        `key:"import" command:"import"`
 	Extract       section.ExtractConfig       `key:"extract" command:"import"`
 	Transcription section.TranscriptionConfig `key:"transcription" command:"import"`
 }
