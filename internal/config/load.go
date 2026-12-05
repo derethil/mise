@@ -20,43 +20,66 @@ func DefaultConfigPath() string {
 }
 
 func Load(cmd *cli.Command, configPath string) (Config, error) {
-	k := koanf.New(".")
+	cfg, _, err := load(configPath, flagValues(cmd))
+	return cfg, err
+}
 
-	if err := k.Load(structs.Provider(defaultConfig, "key"), nil); err != nil {
-		return Config{}, err
-	}
+func load(configPath string, flags map[string]any) (Config, *koanf.Koanf, error) {
+	configured := koanf.New(".")
 
 	if _, err := os.Stat(configPath); err == nil {
-		if err := k.Load(file.Provider(configPath), toml.Parser()); err != nil {
-			return Config{}, err
+		if err := configured.Load(file.Provider(configPath), toml.Parser()); err != nil {
+			return Config{}, nil, err
 		}
 	}
 
-	if err := k.Load(env.Provider("MISE_", ".", envKeyLookup()), nil); err != nil {
-		return Config{}, err
+	if err := configured.Load(env.ProviderWithValue("MISE_", ".", envValues()), nil); err != nil {
+		return Config{}, nil, err
 	}
 
-	if err := k.Load(confmap.Provider(flagValues(cmd), "."), nil); err != nil {
-		return Config{}, err
+	if err := configured.Load(confmap.Provider(flags, "."), nil); err != nil {
+		return Config{}, nil, err
 	}
+
+	k := koanf.New(".")
+	if err := k.Load(structs.Provider(defaultConfig, "key"), nil); err != nil {
+		return Config{}, nil, err
+	}
+
+	if err := k.Merge(configured); err != nil {
+		return Config{}, nil, err
+	}
+
 	var cfg Config
 	if err := k.UnmarshalWithConf("", &cfg, koanf.UnmarshalConf{Tag: "key"}); err != nil {
-		return Config{}, err
+		return Config{}, nil, err
 	}
 
-	return cfg, nil
+	return cfg, configured, nil
 }
 
-func envKeyLookup() func(string) string {
-	names := map[string]string{}
+func envValues() func(string, string) (string, any) {
+	fields := map[string]schemaField{}
 
 	walkSchema(reflect.TypeFor[Config](), "", func(f schemaField) {
 		envName := "MISE_" + strings.ToUpper(strings.ReplaceAll(f.Key, ".", "_"))
-		names[envName] = f.Key
+		fields[envName] = f
 	})
 
-	return func(envName string) string {
-		return names[envName]
+	return func(envName, value string) (string, any) {
+		f, ok := fields[envName]
+		if !ok {
+			return "", nil
+		}
+
+		if f.Type == fieldTypeStrings {
+			if value == "" {
+				return f.Key, []string{}
+			}
+			return f.Key, strings.Split(value, ",")
+		}
+
+		return f.Key, value
 	}
 }
 

@@ -115,6 +115,22 @@ func (s *ConfigSuite) TestGeneratedDefaultTextDoesNotSetFlagValue() {
 	s.Zero(maxDuration.Value)
 }
 
+func (s *ConfigSuite) TestLabelConfiguredFlagsLabelsKeysSetInConfig() {
+	s.writeConfigFile("[import]\nsort_steps = false\n[extract]\nformat = \"\"\nytdlp_args = [\"--a\", \"--b\"]\n")
+	flags := FlagsForCommand("import")
+
+	s.Require().NoError(LabelConfiguredFlags(DefaultConfigPath(), flags))
+
+	help := map[string]string{}
+	for _, flag := range flags {
+		help[flag.Names()[0]] = flag.String()
+	}
+	s.Contains(help["sort-steps"], "(config: false)")
+	s.Contains(help["format"], `(config: "")`)
+	s.Contains(help["yt-dlp-arg"], "(config: --a,--b)")
+	s.Contains(help["keyword"], "(default: false)")
+}
+
 func flagNames(flags []cli.Flag) []string {
 	names := make([]string, 0, len(flags))
 	for _, flag := range flags {
@@ -217,6 +233,14 @@ func (s *ConfigSuite) TestKeywordsKeepFlagAcceptsMultipleValues() {
 
 func (s *ConfigSuite) TestYtdlpArgFlagAcceptsMultipleValues() {
 	cfg := s.loadWithFlags(FlagsForCommand("import"), "--yt-dlp-arg=--no-playlist,--write-info-json")
+
+	s.Equal([]string{"--no-playlist", "--write-info-json"}, cfg.Extract.YtdlpArgs)
+}
+
+func (s *ConfigSuite) TestEnvListSplitsOnCommasLikeTheFlag() {
+	s.T().Setenv("MISE_EXTRACT_YTDLP_ARGS", "--no-playlist,--write-info-json")
+
+	cfg := s.loadWithFlags(FlagsForCommand("import"))
 
 	s.Equal([]string{"--no-playlist", "--write-info-json"}, cfg.Extract.YtdlpArgs)
 }

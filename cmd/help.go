@@ -2,15 +2,39 @@ package cmd
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"sort"
 
 	"github.com/derethil/mise/internal/cliutil"
+	"github.com/derethil/mise/internal/config"
 	"github.com/urfave/cli/v3"
 )
 
 func init() {
 	cli.CommandHelpTemplate = commandHelpTemplate
 	cli.SubcommandHelpTemplate = subcommandHelpTemplate
+
+	printHelp := cli.HelpPrinter
+	cli.HelpPrinter = func(w io.Writer, templ string, data any) {
+		if cmd, ok := data.(*cli.Command); ok {
+			labelConfiguredFlags(cmd)
+		}
+
+		printHelp(w, templ, data)
+	}
+}
+
+func labelConfiguredFlags(cmd *cli.Command) {
+	var flags []cli.Flag
+	for _, command := range cmd.Lineage() {
+		flags = append(flags, command.Flags...)
+	}
+
+	configPath := cliutil.ResolveFlag(cmd, cliutil.GlobalFlagConfig, config.DefaultConfigPath())
+	if err := config.LabelConfiguredFlags(configPath, flags); err != nil {
+		slog.Debug("could not load config for help output", slog.Any("error", err))
+	}
 }
 
 const commandHelpTemplate = `NAME:
