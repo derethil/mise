@@ -64,28 +64,25 @@ func FromConfig(cfg config.Config) *Client {
 	return NewClient(cfg.Tandoor.BaseURL, cfg.Tandoor.Token)
 }
 
-func (c *Client) withTimeout(timeout time.Duration) *Client {
-	clone := *c
-	clone.timeout = timeout
-
-	return &clone
-}
-
 func (c *Client) Request(ctx context.Context, method, endpoint string, payload []byte) ([]byte, error) {
-	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
-	return c.requestURL(ctx, method, url, payload)
+	return c.requestWithTimeout(ctx, c.timeout, method, endpoint, payload)
 }
 
-func (c *Client) requestURL(ctx context.Context, method, url string, payload []byte) ([]byte, error) {
+func (c *Client) requestWithTimeout(ctx context.Context, timeout time.Duration, method, endpoint string, payload []byte) ([]byte, error) {
+	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
+	return c.requestURL(ctx, timeout, method, url, payload)
+}
+
+func (c *Client) requestURL(ctx context.Context, timeout time.Duration, method, url string, payload []byte) ([]byte, error) {
 	if payload == nil {
-		return c.send(ctx, method, url, nil, "", "")
+		return c.send(ctx, timeout, method, url, nil, "", "")
 	}
 
-	return c.send(ctx, method, url, payload, "application/json", string(payload))
+	return c.send(ctx, timeout, method, url, payload, "application/json", string(payload))
 }
 
-func (c *Client) send(ctx context.Context, method, url string, payload []byte, contentType, logBody string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+func (c *Client) send(ctx context.Context, timeout time.Duration, method, url string, payload []byte, contentType, logBody string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	var body io.Reader
